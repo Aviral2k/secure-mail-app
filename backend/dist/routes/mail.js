@@ -49,6 +49,24 @@ async function mailRoutes(app) {
             .orderBy((0, drizzle_orm_1.desc)(schema_1.emails.createdAt));
         return inbox;
     });
+    // Toggle Star
+    server.put('/:emailId/star', {
+        schema: {
+            params: zod_1.z.object({
+                emailId: zod_1.z.string(),
+            }),
+            body: zod_1.z.object({
+                isStarred: zod_1.z.boolean(),
+            }),
+        },
+    }, async (request, reply) => {
+        const { emailId } = request.params;
+        const { isStarred } = request.body;
+        await db_1.db.update(schema_1.emails)
+            .set({ isStarred })
+            .where((0, drizzle_orm_1.eq)(schema_1.emails.id, Number(emailId)));
+        return { success: true };
+    });
     // Get Public Key (for encryption before sending)
     server.get('/keys/:username', {
         schema: {

@@ -17,5 +17,6 @@ exports.emails = (0, pg_core_1.pgTable)('emails', {
     encryptedSubject: (0, pg_core_1.text)('encrypted_subject').notNull(), // Base64 encoded encrypted string
     encryptedBody: (0, pg_core_1.text)('encrypted_body').notNull(), // Base64 encoded encrypted string
     isRead: (0, pg_core_1.boolean)('is_read').default(false),
+    isStarred: (0, pg_core_1.boolean)('is_starred').default(false),
     createdAt: (0, pg_core_1.timestamp)('created_at').defaultNow(),
 });

@@ -66,6 +66,31 @@ export async function mailRoutes(app: FastifyInstance) {
         }
     );
 
+    // Toggle Star
+    server.put(
+        '/:emailId/star',
+        {
+            schema: {
+                params: z.object({
+                    emailId: z.string(),
+                }),
+                body: z.object({
+                    isStarred: z.boolean(),
+                }),
+            },
+        },
+        async (request, reply) => {
+            const { emailId } = request.params;
+            const { isStarred } = request.body;
+
+            await db.update(emails)
+                .set({ isStarred })
+                .where(eq(emails.id, Number(emailId)));
+
+            return { success: true };
+        }
+    );
+
     // Get Public Key (for encryption before sending)
     server.get(
         '/keys/:username',

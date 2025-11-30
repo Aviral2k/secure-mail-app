@@ -16,5 +16,6 @@ export const emails = pgTable('emails', {
     encryptedSubject: text('encrypted_subject').notNull(), // Base64 encoded encrypted string
     encryptedBody: text('encrypted_body').notNull(), // Base64 encoded encrypted string
     isRead: boolean('is_read').default(false),
+    isStarred: boolean('is_starred').default(false),
     createdAt: timestamp('created_at').defaultNow(),
 });

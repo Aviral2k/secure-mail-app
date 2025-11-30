@@ -44,6 +44,58 @@ export async function decryptMessage(privateKey: CryptoKey, encryptedMessage: st
     return decoder.decode(decrypted);
 }
 
+
+
+export async function exportKey(key: CryptoKey): Promise<string> {
+    const exported = await window.crypto.subtle.exportKey("spki", key);
+    const exportedAsBase64 = btoa(String.fromCharCode(...new Uint8Array(exported)));
+    return exportedAsBase64;
+}
+
+export async function exportPrivateKey(key: CryptoKey): Promise<string> {
+    const exported = await window.crypto.subtle.exportKey("pkcs8", key);
+    const exportedAsBase64 = btoa(String.fromCharCode(...new Uint8Array(exported)));
+    return exportedAsBase64;
+}
+
+export async function importPublicKey(pem: string): Promise<CryptoKey> {
+    const binaryDerString = atob(pem);
+    const binaryDer = new Uint8Array(binaryDerString.length);
+    for (let i = 0; i < binaryDerString.length; i++) {
+        binaryDer[i] = binaryDerString.charCodeAt(i);
+    }
+
+    return window.crypto.subtle.importKey(
+        "spki",
+        binaryDer,
+        {
+            name: "RSA-OAEP",
+            hash: "SHA-256",
+        },
+        true,
+        ["encrypt"]
+    );
+}
+
+export async function importPrivateKey(pem: string): Promise<CryptoKey> {
+    const binaryDerString = atob(pem);
+    const binaryDer = new Uint8Array(binaryDerString.length);
+    for (let i = 0; i < binaryDerString.length; i++) {
+        binaryDer[i] = binaryDerString.charCodeAt(i);
+    }
+
+    return window.crypto.subtle.importKey(
+        "pkcs8",
+        binaryDer,
+        {
+            name: "RSA-OAEP",
+            hash: "SHA-256",
+        },
+        true,
+        ["decrypt"]
+    );
+}
+
 // Mock function to simulate "Military Grade" check
 export function checkSecurityStatus(): { secure: boolean; level: string } {
     return {

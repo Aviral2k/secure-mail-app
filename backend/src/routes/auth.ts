@@ -17,11 +17,12 @@ export async function authRoutes(app: FastifyInstance) {
                 body: z.object({
                     username: z.string().min(3),
                     password: z.string().min(8),
+                    publicKey: z.string(),
                 }),
             },
         },
         async (request, reply) => {
-            const { username, password } = request.body;
+            const { username, password, publicKey } = request.body;
 
             // Check if user exists
             const existingUser = await db.select().from(users).where(eq(users.username, username)).limit(1);
@@ -29,23 +30,19 @@ export async function authRoutes(app: FastifyInstance) {
                 return reply.status(409).send({ error: 'Username taken' });
             }
 
-            // Generate keys and hash password
-            const keys = generateKeyPair();
+            // Hash password
             const passwordHash = await hashPassword(password);
 
             // Create user
             const [newUser] = await db.insert(users).values({
                 username,
                 passwordHash,
-                publicKey: keys.publicKey,
+                publicKey,
             }).returning();
 
-            // In a real app, we would return the Secret Key to the user securely (e.g. as a downloadable file)
-            // and NEVER store it on the server. For this prototype, we return it once.
             return {
                 id: newUser.id,
                 username: newUser.username,
-                secretKey: keys.secretKey
             };
         }
     );

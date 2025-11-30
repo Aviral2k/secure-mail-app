@@ -1,10 +1,79 @@
 "use client";
 
 import Link from "next/link";
-import { Shield, Wallet, Mail, ArrowRight } from "lucide-react";
+import { Shield, Wallet, Mail, ArrowRight, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import { generateKeyPair, exportKey, exportPrivateKey } from "@/lib/security";
+
+declare global {
+    interface Window {
+        ethereum: any;
+    }
+}
 
 export default function LoginPage() {
+    const router = useRouter();
+    const [isLogin, setIsLogin] = useState(true);
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    const connectWallet = async () => {
+        if (typeof window.ethereum !== 'undefined') {
+            try {
+                const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                if (accounts.length > 0) {
+                    setUsername(accounts[0]); // Use address as username
+                    setIsLogin(false); // Switch to registration to create account with this address
+                }
+            } catch (err: any) {
+                setError("Failed to connect wallet: " + err.message);
+            }
+        } else {
+            setError("Please install MetaMask!");
+        }
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        setError("");
+
+        try {
+            if (isLogin) {
+                const res = await api.auth.login(username, password);
+                // In a real app, we would decrypt the private key here or prompt user to import it.
+                // For this prototype, we assume the user is on the same device or we just warn them.
+                localStorage.setItem("userId", String(res.user.id));
+                localStorage.setItem("username", res.user.username);
+                // Note: We don't have the private key if they logged in on a new device!
+                // This is a known limitation of this prototype.
+                router.push("/mail");
+            } else {
+                // Registration
+                const keys = await generateKeyPair();
+                const publicKeyStr = await exportKey(keys.publicKey);
+                const privateKeyStr = await exportPrivateKey(keys.privateKey);
+
+                const res = await api.auth.register(username, password, publicKeyStr);
+
+                localStorage.setItem("userId", String(res.id));
+                localStorage.setItem("username", res.username);
+                localStorage.setItem("privateKey", privateKeyStr); // Storing securely in local storage for prototype
+
+                router.push("/mail");
+            }
+        } catch (err: any) {
+            setError(err.message || "An error occurred");
+        } finally {
+            setLoading(false);
+        }
+    };
+
     return (
         <div className="min-h-screen bg-black text-white flex">
             {/* Left Side - Form */}
@@ -19,11 +88,16 @@ export default function LoginPage() {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.5 }}
                 >
-                    <h1 className="text-4xl font-bold mb-2">Welcome Back</h1>
-                    <p className="text-muted-foreground mb-10">Access your encrypted vault.</p>
+                    <h1 className="text-4xl font-bold mb-2">{isLogin ? "Welcome Back" : "Create Account"}</h1>
+                    <p className="text-muted-foreground mb-10">
+                        {isLogin ? "Access your encrypted vault." : "Generate your military-grade identity."}
+                    </p>
 
                     <div className="space-y-4">
-                        <button className="w-full py-4 rounded-xl bg-white text-black font-bold flex items-center justify-center gap-3 hover:bg-gray-200 transition-colors">
+                        <button
+                            onClick={connectWallet}
+                            className="w-full py-4 rounded-xl bg-white text-black font-bold flex items-center justify-center gap-3 hover:bg-gray-200 transition-colors"
+                        >
                             <Wallet className="w-5 h-5" />
                             Connect Wallet
                         </button>
@@ -37,25 +111,46 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        <div className="space-y-4">
+                        <form onSubmit={handleSubmit} className="space-y-4">
                             <input
-                                type="email"
-                                placeholder="name@securemail.com"
+                                type="text"
+                                placeholder="Username"
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
                                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-colors"
+                                required
                             />
                             <input
                                 type="password"
                                 placeholder="Password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
                                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-colors"
+                                required
                             />
-                            <Link href="/mail">
-                                <button className="w-full mt-4 py-4 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold flex items-center justify-center gap-2 transition-colors">
-                                    <Mail className="w-5 h-5" />
-                                    Sign In
-                                    <ArrowRight className="w-4 h-4" />
-                                </button>
-                            </Link>
-                        </div>
+
+                            {error && <p className="text-red-500 text-sm">{error}</p>}
+
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full mt-4 py-4 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                            >
+                                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mail className="w-5 h-5" />}
+                                {isLogin ? "Sign In" : "Create Account"}
+                                {!loading && <ArrowRight className="w-4 h-4" />}
+                            </button>
+                        </form>
+
+                        <p className="text-center text-sm text-muted-foreground mt-4">
+                            {isLogin ? "Don't have an account? " : "Already have an account? "}
+                            <button
+                                onClick={() => setIsLogin(!isLogin)}
+                                className="text-blue-400 hover:underline"
+                            >
+                                {isLogin ? "Sign Up" : "Sign In"}
+                            </button>
+                        </p>
                     </div>
                 </motion.div>
             </div>

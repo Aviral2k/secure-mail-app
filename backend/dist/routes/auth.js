@@ -13,30 +13,27 @@ async function authRoutes(app) {
             body: zod_1.z.object({
                 username: zod_1.z.string().min(3),
                 password: zod_1.z.string().min(8),
+                publicKey: zod_1.z.string(),
             }),
         },
     }, async (request, reply) => {
-        const { username, password } = request.body;
+        const { username, password, publicKey } = request.body;
         // Check if user exists
         const existingUser = await db_1.db.select().from(schema_1.users).where((0, drizzle_orm_1.eq)(schema_1.users.username, username)).limit(1);
         if (existingUser.length > 0) {
             return reply.status(409).send({ error: 'Username taken' });
         }
-        // Generate keys and hash password
-        const keys = (0, crypto_1.generateKeyPair)();
+        // Hash password
         const passwordHash = await (0, crypto_1.hashPassword)(password);
         // Create user
         const [newUser] = await db_1.db.insert(schema_1.users).values({
             username,
             passwordHash,
-            publicKey: keys.publicKey,
+            publicKey,
         }).returning();
-        // In a real app, we would return the Secret Key to the user securely (e.g. as a downloadable file)
-        // and NEVER store it on the server. For this prototype, we return it once.
         return {
             id: newUser.id,
             username: newUser.username,
-            secretKey: keys.secretKey
         };
     });
     server.post('/login', {
